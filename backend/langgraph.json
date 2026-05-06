@@ -1,0 +1,137 @@
+{
+  "graph_name": "medical_consultation",
+  "version": "2.0.0",
+  "description": "Système multi-agents pour orientation clinique - Conforme au cahier des charges",
+  "state_schema": "MedicalState",
+  "nodes": [
+    {
+      "id": "superviseur",
+      "type": "orchestrator",
+      "description": "Orchestre le workflow - décide l'étape suivante",
+      "function": "superviseur",
+      "inputs": ["MedicalState"],
+      "outputs": ["MedicalState"]
+    },
+    {
+      "id": "diagnostic_agent",
+      "type": "agent",
+      "description": "Agent diagnostic - 5 questions cliniques avec MCP",
+      "function": "diagnostic_agent",
+      "inputs": ["MedicalState"],
+      "outputs": ["MedicalState"],
+      "tools": ["mcp_symptom_checker", "mcp_medical_reference", "mcp_red_flag_detector"]
+    },
+    {
+      "id": "physician_review",
+      "type": "human_in_loop",
+      "description": "Revue médecin - Human-in-the-Loop obligatoire",
+      "function": "physician_review",
+      "inputs": ["MedicalState"],
+      "outputs": ["MedicalState"]
+    },
+    {
+      "id": "report_agent",
+      "type": "agent",
+      "description": "Agent rapport - Génère rapport final avec MCP",
+      "function": "report_agent",
+      "inputs": ["MedicalState"],
+      "outputs": ["MedicalState"],
+      "tools": ["mcp_drug_interaction"]
+    }
+  ],
+  "edges": [
+    {
+      "from": "superviseur",
+      "to": "diagnostic_agent",
+      "condition": "next == 'diagnostic_agent'"
+    },
+    {
+      "from": "superviseur",
+      "to": "physician_review",
+      "condition": "next == 'physician_review'"
+    },
+    {
+      "from": "superviseur",
+      "to": "report_agent",
+      "condition": "next == 'report_agent'"
+    },
+    {
+      "from": "superviseur",
+      "to": "END",
+      "condition": "next == 'FINISH'"
+    },
+    {
+      "from": "diagnostic_agent",
+      "to": "superviseur"
+    },
+    {
+      "from": "physician_review",
+      "to": "superviseur"
+    },
+    {
+      "from": "report_agent",
+      "to": "superviseur"
+    }
+  ],
+  "entry_point": "superviseur",
+  "test_cases": [
+    {
+      "name": "Cas 1: Syndrome respiratoire simple",
+      "description": "Test avec symptômes respiratoires bénins",
+      "input": {
+        "plainte_principale": "toux et fièvre depuis 2 jours",
+        "antecedents": "asthme léger",
+        "next": "diagnostic_agent"
+      },
+      "expected_flow": ["superviseur", "diagnostic_agent", "superviseur", "physician_review", "superviseur", "report_agent", "superviseur", "FINISH"],
+      "expected_questions": 5,
+      "expected_red_flags": false
+    },
+    {
+      "name": "Cas 2: Red flags",
+      "description": "Test avec signes d'alerte",
+      "input": {
+        "plainte_principale": "douleur thoracique intense avec essoufflement",
+        "antecedents": "hypertension",
+        "next": "diagnostic_agent"
+      },
+      "expected_flow": ["superviseur", "diagnostic_agent", "superviseur", "physician_review", "superviseur", "report_agent", "superviseur", "FINISH"],
+      "expected_questions": 5,
+      "expected_red_flags": true
+    },
+    {
+      "name": "Cas 3: Cas bénin",
+      "description": "Test avec symptômes mineurs",
+      "input": {
+        "plainte_principale": "mal de tête léger depuis hier",
+        "antecedents": "aucun",
+        "next": "diagnostic_agent"
+      },
+      "expected_flow": ["superviseur", "diagnostic_agent", "superviseur", "physician_review", "superviseur", "report_agent", "superviseur", "FINISH"],
+      "expected_questions": 5,
+      "expected_red_flags": false
+    }
+  ],
+  "mcp_tools": [
+    {
+      "name": "symptom_checker",
+      "description": "Analyse les symptômes avec IA",
+      "endpoint": "mcp.check_symptoms"
+    },
+    {
+      "name": "medical_reference",
+      "description": "Récupère références médicales",
+      "endpoint": "mcp.get_reference"
+    },
+    {
+      "name": "red_flag_detector",
+      "description": "Détecte les signes d'alerte",
+      "endpoint": "mcp.detect_red_flags"
+    },
+    {
+      "name": "drug_interaction",
+      "description": "Vérifie les interactions médicamenteuses",
+      "endpoint": "mcp.check_interactions"
+    }
+  ]
+}
